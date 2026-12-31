@@ -27,7 +27,7 @@ from collections import defaultdict
 random.seed(42)
 
 # ── Paths ────────────────────────────────────────────────────────────────────
-PROJECT_ROOT = Path("/home/hp/Indain_children_spech")
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ASER_ROOT    = PROJECT_ROOT / "ASER-Dataset"
 INPUT_CSV    = ASER_ROOT / "processed_manifest.csv"
 SPLITS_DIR   = ASER_ROOT / "splits"

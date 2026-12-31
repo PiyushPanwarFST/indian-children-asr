@@ -1,0 +1,34 @@
+#!/bin/bash
+# Baseline: Whisper Small, V1 settings, filter B (is_correct == True).
+# Same as run_baseline_whisper_clean.pbs except the data. Runs the test evaluation at the end.
+#PBS -N w_filterB
+#PBS -q gpu-ext
+#PBS -l select=1:ncpus=40
+#PBS -l walltime=60:00:00
+#PBS -j oe
+
+cd /iitjfs/home/2025rcs1026/Indain_children_spech
+module load codes/anaconda3-2023.09
+source activate children_asr
+export TRANSFORMERS_OFFLINE=1
+export HF_HUB_OFFLINE=1
+export PYTHONUNBUFFERED=1
+export LAST_ONLY=1
+
+LOGFILE=hpc/baseline_whisper_passed.log
+CKPT=checkpoints/baselines/whisper-small-passed/best_wer.pt
+echo "Whisper Small, filter B | $(date) | $(hostname) | $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader)" | tee $LOGFILE
+
+python -u experiments/baselines/baseline_finetune.py \
+    --model whisper-small --run_name whisper-small-passed \
+    --train_csv asr_train_passed.csv --dev_csv asr_dev_passed.csv \
+    --epochs 25 --patience 7 --lr 1e-5 --warmup_steps 500 \
+    2>&1 | tee -a $LOGFILE
+rc=${PIPESTATUS[0]}
+if [ $rc -ne 0 ] || [ ! -s $CKPT ]; then echo "TRAINING FAILED rc=$rc $(date)" | tee -a $LOGFILE; exit 1; fi
+
+python -u experiments/baselines/baseline_evaluate_test.py \
+    --checkpoint $CKPT --out_name whisper_passed_test.csv 2>&1 | tee -a $LOGFILE
+rc=${PIPESTATUS[0]}
+echo "EVAL rc=$rc DONE $(date)" | tee -a $LOGFILE
+exit $rc

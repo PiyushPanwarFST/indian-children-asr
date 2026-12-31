@@ -19,7 +19,7 @@ from pathlib import Path
 from collections import defaultdict
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
-PROJECT_ROOT = Path("/home/hp/Indain_children_spech")
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ASER_ROOT    = PROJECT_ROOT / "ASER-Dataset"
 ZIP_DIR      = ASER_ROOT / "Data"
 EXTRACT_DIR  = ASER_ROOT / "extracted"

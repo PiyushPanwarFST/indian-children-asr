@@ -13,9 +13,9 @@ WER method: corpus-level via jiwer (standard for ASR papers)
 Normalization: lowercase + remove punctuation (via scripts/utils/wer.py)
 
 Usage:
-    python scripts/evaluate_baselines.py                          # all models
-    python scripts/evaluate_baselines.py --model whisper-small    # one model
-    python scripts/evaluate_baselines.py --max_clips 10           # quick test
+    python experiments/baselines/evaluate_baselines.py                          # all models
+    python experiments/baselines/evaluate_baselines.py --model whisper-small    # one model
+    python experiments/baselines/evaluate_baselines.py --max_clips 10           # quick test
 """
 
 import argparse
@@ -36,7 +36,7 @@ import torchaudio
 from tqdm import tqdm
 
 # Add project root to path so we can import utils
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from scripts.utils.wer import normalize_text, compute_corpus_wer
 
 # ─────────────────────────────────────────────

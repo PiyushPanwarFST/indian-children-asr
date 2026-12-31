@@ -11,12 +11,12 @@ Models tested:
   4. indicconformer        → ai4bharat/indic-conformer-600m-multilingual (600M) — proposed semantic teacher
 
 Usage:
-    python scripts/benchmark_models.py --model whisper-small
-    python scripts/benchmark_models.py --model kid-whisper-myst
-    python scripts/benchmark_models.py --model kid-whisper-myst-cslu
-    python scripts/benchmark_models.py --model indicconformer
-    python scripts/benchmark_models.py --model all
-    python scripts/benchmark_models.py --model whisper-small --max_clips 10   # quick test
+    python scripts/archive/benchmark_models.py --model whisper-small
+    python scripts/archive/benchmark_models.py --model kid-whisper-myst
+    python scripts/archive/benchmark_models.py --model kid-whisper-myst-cslu
+    python scripts/archive/benchmark_models.py --model indicconformer
+    python scripts/archive/benchmark_models.py --model all
+    python scripts/archive/benchmark_models.py --model whisper-small --max_clips 10   # quick test
 """
 
 import argparse

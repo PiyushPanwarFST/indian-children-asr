@@ -1,0 +1,48 @@
+#!/bin/bash
+# ============================================================
+# PBS Job: TEST evaluation of 3 fine-tuned Whisper Small checkpoints (greedy)
+# ============================================================
+# Writes per-clip CSVs (audio_path, language, is_correct, num_mistakes,
+# que_id, child_id, reference, hypothesis, raw_hypothesis) to results/baselines/.
+#   V1        full FT, no regularization   (expected to reproduce 14.30%)
+#   full_reg  full FT + SpecAug/dropout/LS (job 144453)
+#   enc_only  decoder frozen                (job 144418)
+# Submit: qsub hpc/baselines/run_baseline_clean_test_eval.pbs
+# ============================================================
+
+#PBS -N clean_test_eval
+#PBS -q gpu-ext
+#PBS -l select=1:ncpus=40
+#PBS -l walltime=03:00:00
+#PBS -j oe
+
+cd /iitjfs/home/2025rcs1026/Indain_children_spech
+
+module load codes/anaconda3-2023.09
+source activate children_asr
+
+export TRANSFORMERS_OFFLINE=1
+export HF_HUB_OFFLINE=1
+export PYTHONUNBUFFERED=1
+
+LOGFILE="/iitjfs/home/2025rcs1026/Indain_children_spech/hpc/baseline_clean_test_eval.log"
+
+echo "============================================================" > $LOGFILE
+echo "  TEST EVAL: Whisper V1-settings trained on CLEAN splits (greedy)" >> $LOGFILE
+echo "  Node: $(hostname)" >> $LOGFILE
+echo "  Started: $(date)" >> $LOGFILE
+echo "============================================================" >> $LOGFILE
+
+for spec in \
+    "whisper-small-clean:whisper_clean_test.csv"; do
+  RUN="${spec%%:*}"; OUT="${spec##*:}"
+  echo "" >> $LOGFILE
+  echo ">>> $RUN -> results/baselines/$OUT  ($(date))" >> $LOGFILE
+  python -u experiments/baselines/baseline_evaluate_test.py \
+      --checkpoint checkpoints/baselines/$RUN/best_wer.pt \
+      --out_name $OUT >> $LOGFILE 2>&1
+  echo "  exit code: $?" >> $LOGFILE
+done
+
+echo "" >> $LOGFILE
+echo "  DONE: $(date)" >> $LOGFILE

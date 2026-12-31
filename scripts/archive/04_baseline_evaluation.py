@@ -39,7 +39,7 @@ from collections import defaultdict
 from jiwer import wer as compute_wer
 
 # ── Paths ────────────────────────────────────────────────────────────────────
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 ASER_ROOT    = PROJECT_ROOT / "ASER-Dataset"
 TEST_CSV     = ASER_ROOT / "splits" / "asr_test.csv"
 RESULTS_CSV  = ASER_ROOT / "baseline_results.csv"

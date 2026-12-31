@@ -40,7 +40,7 @@ import torch
 import torchaudio
 
 # ── Paths ────────────────────────────────────────────────────────────────────
-PROJECT_ROOT = Path("/home/hp/Indain_children_spech")
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ASER_ROOT    = PROJECT_ROOT / "ASER-Dataset"
 RAW_CSV      = ASER_ROOT / "raw_manifest.csv"
 EXTRACTED    = ASER_ROOT / "extracted"

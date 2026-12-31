@@ -8,7 +8,7 @@
 #   - Label smoothing 0.1
 #   - Gradient accumulation 16 (effective batch size 16)
 #   - Encoder frozen (standard for small datasets)
-# Submit: qsub hpc/run_baseline_v2.pbs
+# Submit: qsub hpc/baselines/run_baseline_v2.pbs
 # ============================================================
 
 #PBS -N baseline_v2

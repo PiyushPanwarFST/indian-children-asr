@@ -101,12 +101,22 @@ parser.add_argument("--grad_accum", type=int, default=1,
                     help="Gradient accumulation steps (effective batch size)")
 parser.add_argument("--freeze_encoder", action="store_true",
                     help="Freeze encoder (only train decoder)")
+parser.add_argument("--freeze_decoder", action="store_true",
+                    help="Freeze decoder incl. token embeddings (only train encoder)")
+parser.add_argument("--run_name", type=str, default=None,
+                    help="Checkpoint subdir name (default: --model); use to avoid overwriting other runs")
 parser.add_argument("--specaugment", action="store_true",
                     help="Apply SpecAugment to mel spectrograms")
+parser.add_argument("--train_csv", type=str, default="asr_train.csv",
+                    help="Train split file name inside ASER-Dataset/splits/")
+parser.add_argument("--dev_csv", type=str, default="asr_dev.csv",
+                    help="Dev split file name inside ASER-Dataset/splits/")
 parser.add_argument("--seed", type=int, default=42)
 parser.add_argument("--resume", type=str, default=None,
                     help="Resume from checkpoint path")
 args = parser.parse_args()
+if args.freeze_encoder and args.freeze_decoder:
+    parser.error("--freeze_encoder and --freeze_decoder together would leave nothing to train")
 
 # ── Model configs ─────────────────────────────────────────────────────────────
 MODEL_CONFIGS = {
@@ -126,9 +136,9 @@ HF_ID = config["hf_id"]
 # ── Paths ─────────────────────────────────────────────────────────────────────
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 ASER_ROOT    = PROJECT_ROOT / "ASER-Dataset"
-TRAIN_CSV    = ASER_ROOT / "splits" / "asr_train.csv"
-DEV_CSV      = ASER_ROOT / "splits" / "asr_dev.csv"
-CKPT_DIR     = PROJECT_ROOT / "checkpoints" / "baselines" / args.model
+TRAIN_CSV    = ASER_ROOT / "splits" / args.train_csv
+DEV_CSV      = ASER_ROOT / "splits" / args.dev_csv
+CKPT_DIR     = PROJECT_ROOT / "checkpoints" / "baselines" / (args.run_name or args.model)
 CKPT_DIR.mkdir(parents=True, exist_ok=True)
 
 SAMPLE_RATE = 16000
@@ -198,6 +208,7 @@ def load_clips_from_csv(csv_path, max_clips=None):
     return clips, skipped
 
 
+print(f"  Train CSV: {TRAIN_CSV}\n  Dev CSV:   {DEV_CSV}")
 train_clips, skip_other = load_clips_from_csv(TRAIN_CSV)
 hi_clips = [c for c in train_clips if c["lang_code"] == "hi"]
 mr_clips = [c for c in train_clips if c["lang_code"] == "mr"]
@@ -293,12 +304,20 @@ if args.dropout > 0:
 
 model.train()
 
-# Freeze encoder if requested (standard for small datasets)
 if args.freeze_encoder:
     for param in model.model.encoder.parameters():
         param.requires_grad = False
     model.model.encoder.eval()
     print(f"  Encoder: FROZEN (not trainable)")
+
+# Encoder-only fine-tuning (Fan et al., Interspeech 2024, Table 5). proj_out is tied to
+# decoder.embed_tokens, so freezing the decoder freezes the output projection too.
+if args.freeze_decoder:
+    for param in model.model.decoder.parameters():
+        param.requires_grad = False
+    for param in model.proj_out.parameters():
+        param.requires_grad = False
+    print(f"  Decoder: FROZEN (not trainable)")
 
 total_params = sum(p.numel() for p in model.parameters())
 trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -310,6 +329,11 @@ if args.freeze_encoder:
     print(f"  Trainable:      {trainable_params:,} (decoder only)")
     print(f"    Encoder:      {encoder_params:,} (FROZEN)")
     print(f"    Decoder:      {decoder_params:,} (TRAINABLE)")
+elif args.freeze_decoder:
+    print(f"  Total params:   {total_params:,}")
+    print(f"  Trainable:      {trainable_params:,} (encoder only)")
+    print(f"    Encoder:      {encoder_params:,} (TRAINABLE)")
+    print(f"    Decoder:      {decoder_params:,} (FROZEN)")
 else:
     print(f"  Total params:   {total_params:,} (ALL UNFROZEN)")
     print(f"    Encoder:      {encoder_params:,}")
@@ -335,8 +359,8 @@ if args.resume:
     gc.collect()
 
 print(f"\n  ┌─ Parameter Summary ──────────────────────────────────────────")
-print(f"  │ Encoder:  {encoder_params:,} (ALL TRAINABLE)")
-print(f"  │ Decoder:  {decoder_params:,} (ALL TRAINABLE)")
+print(f"  │ Encoder:  {encoder_params:,} ({'FROZEN' if args.freeze_encoder else 'TRAINABLE'})")
+print(f"  │ Decoder:  {decoder_params:,} ({'FROZEN' if args.freeze_decoder else 'TRAINABLE'})")
 print(f"  │ Total:    {total_params:,}")
 print(f"  │ Decoding: Whisper BPE tokenizer ({tokenizer.vocab_size} tokens)")
 print(f"  │ Method:   Seq2Seq with teacher forcing + cross-entropy loss")
@@ -504,6 +528,8 @@ n_trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
 print(f"  Trainable: {n_trainable:,} params")
 if args.freeze_encoder:
     print(f"  Encoder: FROZEN")
+if args.freeze_decoder:
+    print(f"  Decoder: FROZEN")
 if args.specaugment:
     print(f"  SpecAugment: ON (2 freq masks ≤15, 2 time masks ≤50)")
 if args.dropout > 0:
@@ -777,10 +803,10 @@ for epoch in range(start_epoch + 1, start_epoch + num_epochs + 1):
                   f"(best: {best_dev_wer:.2f}%)")
             if args.patience > 0 and patience_counter >= args.patience:
                 print(f"\n  EARLY STOPPING at epoch {epoch}")
-                torch.save(ckpt_data, CKPT_DIR / f"epoch_{epoch}.pt")
+                torch.save(ckpt_data, CKPT_DIR / ("last.pt" if os.environ.get("LAST_ONLY") == "1" else f"epoch_{epoch}.pt"))
                 break
 
-        torch.save(ckpt_data, CKPT_DIR / f"epoch_{epoch}.pt")
+        torch.save(ckpt_data, CKPT_DIR / ("last.pt" if os.environ.get("LAST_ONLY") == "1" else f"epoch_{epoch}.pt"))
         print(f"  Saved: {CKPT_DIR / f'epoch_{epoch}.pt'}")
 
     print()

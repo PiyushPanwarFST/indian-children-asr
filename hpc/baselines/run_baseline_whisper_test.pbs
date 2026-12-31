@@ -2,7 +2,7 @@
 # ============================================================
 # PBS Job: Baseline — Whisper Small Fine-tuning TEST RUN
 # ============================================================
-# Submit: qsub hpc/run_baseline_whisper_test.pbs
+# Submit: qsub hpc/baselines/run_baseline_whisper_test.pbs
 # Monitor: tail -f /iitjfs/home/2025rcs1026/Indain_children_spech/hpc/baseline_whisper_test.log
 # ============================================================
 # TEST RUN: 3000 clips, 10 epochs — validates training works

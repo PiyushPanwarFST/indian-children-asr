@@ -1,18 +1,15 @@
 #!/bin/bash
 # ============================================================
-# PBS Job: Baseline Whisper Fine-tuned — Test Set Evaluation
+# PBS Job: Baseline — Whisper Small V1 settings, CLEAN splits (identical to V1 except data)
 # ============================================================
-# Submit: qsub hpc/run_baseline_whisper_eval.pbs
-# Monitor: tail -f ~/Indain_children_spech/hpc/baseline_whisper_eval.log
-# ============================================================
-# Evaluates best_wer.pt (13.17% dev WER, epoch 12) on test set.
-# Uses seq2seq decoding (model.generate()) — NOT CTC.
+# Submit: qsub hpc/baselines/run_baseline_whisper_clean.pbs
+# Monitor: tail -f /iitjfs/home/2025rcs1026/Indain_children_spech/hpc/baseline_whisper_clean.log
 # ============================================================
 
-#PBS -N baseline_eval
+#PBS -N baseline_clean
 #PBS -q gpu-ext
 #PBS -l select=1:ncpus=40
-#PBS -l walltime=02:00:00
+#PBS -l walltime=48:00:00
 #PBS -j oe
 
 cd /iitjfs/home/2025rcs1026/Indain_children_spech
@@ -24,20 +21,24 @@ export TRANSFORMERS_OFFLINE=1
 export HF_HUB_OFFLINE=1
 export PYTHONUNBUFFERED=1
 
-LOGFILE="/iitjfs/home/2025rcs1026/Indain_children_spech/hpc/baseline_whisper_eval.log"
+LOGFILE="/iitjfs/home/2025rcs1026/Indain_children_spech/hpc/baseline_whisper_clean.log"
 
 echo "============================================================" | tee $LOGFILE
-echo "  BASELINE WHISPER SMALL: TEST SET EVALUATION" | tee -a $LOGFILE
-echo "  Checkpoint: best_wer.pt (13.17% dev WER)" | tee -a $LOGFILE
-echo "  Decoding: seq2seq (model.generate)" | tee -a $LOGFILE
+echo "  BASELINE: Whisper Small full FT (V1 settings) on CLEAN train/dev (num_mistakes!=200)" | tee -a $LOGFILE
 echo "  Started: $(date)" | tee -a $LOGFILE
 echo "  Node: $(hostname)" | tee -a $LOGFILE
 echo "  GPU: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null)" | tee -a $LOGFILE
 echo "============================================================" | tee -a $LOGFILE
 
-python -u experiments/baselines/baseline_finetune_evaluate.py \
+python -u experiments/baselines/baseline_finetune.py \
     --model whisper-small \
-    --checkpoint checkpoints/baselines/whisper-small/best_wer.pt \
+    --run_name whisper-small-clean \
+    --train_csv asr_train_clean.csv \
+    --dev_csv asr_dev_clean.csv \
+    --epochs 25 \
+    --patience 7 \
+    --lr 1e-5 \
+    --warmup_steps 500 \
     2>&1 | tee -a $LOGFILE
 
 echo "" | tee -a $LOGFILE
