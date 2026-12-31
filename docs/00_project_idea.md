@@ -94,7 +94,7 @@ Two useful points:
 **Step 1: each student copies its own teacher.**
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[Child's audio] --> T1["Kid-Whisper<br/>teacher, fixed"]
     A --> S1["Acoustic student"]
     S1 -. "copies" .-> T1
@@ -108,7 +108,7 @@ flowchart LR
 **Step 3: join them.** The teachers are removed. A small **gate** looks at both students at every moment and decides how much to trust each one. Then the whole model is trained together.
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[Child's audio] --> S1["Acoustic student<br/>child's voice"]
     A --> S2["Semantic student<br/>Indian languages"]
     S1 --> G{"Gate<br/>how much of each?"}
