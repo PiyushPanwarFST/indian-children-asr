@@ -1,5 +1,7 @@
 # Part 1: Data, Preprocessing, Filters and Baselines
 
+> New here? Read [the project idea](00_project_idea.md) first.
+
 **In one line:** we take 81,423 raw recordings of children reading, clean them, keep 17,235 clips for speech recognition (ASR), and measure how well Whisper-Small does before and after training on them.
 
 ```
