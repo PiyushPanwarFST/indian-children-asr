@@ -75,9 +75,10 @@ from transformers import WhisperModel, WhisperProcessor, WhisperForConditionalGe
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-TRAIN_CSV = "ASER-Dataset/splits/asr_train.csv"
-DEV_CSV = "ASER-Dataset/splits/asr_dev.csv"
-CHECKPOINT_DIR = "checkpoints/acoustic"
+# Optional env overrides (unset = original behaviour): ASER_TRAIN_CSV / ASER_DEV_CSV (file names in ASER-Dataset/splits), OUT_CKPT_DIR, LAST_ONLY=1 (keep only last.pt instead of every epoch_N.pt)
+TRAIN_CSV = "ASER-Dataset/splits/" + os.environ.get("ASER_TRAIN_CSV", "asr_train.csv")
+DEV_CSV = "ASER-Dataset/splits/" + os.environ.get("ASER_DEV_CSV", "asr_dev.csv")
+CHECKPOINT_DIR = os.environ.get("OUT_CKPT_DIR", "checkpoints/acoustic")
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 SAMPLE_RATE = 16000
 MAX_DURATION = 30  # seconds
@@ -687,7 +688,7 @@ def main():
             "args": vars(args),
         }
 
-        torch.save(checkpoint, os.path.join(CHECKPOINT_DIR, f"epoch_{epoch}.pt"))
+        torch.save(checkpoint, os.path.join(CHECKPOINT_DIR, ("last.pt" if os.environ.get("LAST_ONLY") == "1" else f"epoch_{epoch}.pt")))
 
         if avg_train_loss < best_train_loss:
             best_train_loss = avg_train_loss

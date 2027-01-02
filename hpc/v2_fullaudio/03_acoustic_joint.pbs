@@ -1,0 +1,43 @@
+#!/bin/bash
+# ============================================================
+# CLEAN V2 RETRAINING - 03_acoustic_joint: A3 acoustic joint (0.5 MSE + 0.5 CTC, unfrozen)
+# Train/dev: asr_train_filterC.csv / asr_dev_filterC.csv (is_correct == True and num_mistakes != 200)
+# Writes ONLY into checkpoints/v2_fullaudio/ (old checkpoints are never touched).
+# Submitted by hpc/v2_fullaudio/submit_all.sh (dependency chain).
+# ============================================================
+#PBS -N f_a3_joint
+#PBS -q gpu-ext
+#PBS -l select=1:ncpus=40
+#PBS -l walltime=60:00:00
+#PBS -j oe
+
+cd /iitjfs/home/2025rcs1026/Indain_children_spech
+module load codes/anaconda3-2023.09
+source activate children_asr
+export TRANSFORMERS_OFFLINE=1
+export HF_HUB_OFFLINE=1
+export PYTHONUNBUFFERED=1
+export ASER_TRAIN_CSV=asr_train_filterC.csv
+export ASER_DEV_CSV=asr_dev_filterC.csv
+export LAST_ONLY=1
+export IN_ACOUSTIC_CKPT=checkpoints/acoustic/hpc_best_dev_model.pt
+export IN_CTC_CKPT=checkpoints/v2_fullaudio/acoustic_ctc/ctc_best_wer.pt
+export OUT_CKPT_DIR=checkpoints/v2_fullaudio/acoustic_joint
+
+LOGFILE="/iitjfs/home/2025rcs1026/Indain_children_spech/hpc/v2_fullaudio/03_acoustic_joint.log"
+echo "=== 03_acoustic_joint: A3 acoustic joint (0.5 MSE + 0.5 CTC, unfrozen)" | tee $LOGFILE
+echo "    Started: $(date)   Node: $(hostname)" | tee -a $LOGFILE
+echo "    GPU: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null)" | tee -a $LOGFILE
+env | grep -E "^(ASER_|OUT_CKPT|IN_|LAST_ONLY)" | sed 's/^/    /' | tee -a $LOGFILE
+
+python -u experiments/acoustic_branch/03_joint_training/joint_training.py \
+    --epochs 30 --lr 3e-5 --patience 5 --warmup_steps 500 --alpha 0.5 \
+    2>&1 | tee -a $LOGFILE
+rc=${PIPESTATUS[0]}
+
+echo "    python exit code: $rc   Finished: $(date)" | tee -a $LOGFILE
+if [ $rc -ne 0 ] || [ ! -f checkpoints/v2_fullaudio/acoustic_joint/joint_best_wer.pt ]; then
+  echo "    FAILED (missing checkpoints/v2_fullaudio/acoustic_joint/joint_best_wer.pt) - later jobs in the chain will not start" | tee -a $LOGFILE
+  exit 1
+fi
+echo "    OK: checkpoints/v2_fullaudio/acoustic_joint/joint_best_wer.pt" | tee -a $LOGFILE

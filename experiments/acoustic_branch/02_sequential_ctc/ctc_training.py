@@ -126,11 +126,13 @@ from scripts.utils.wer import normalize_text, compute_corpus_wer
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-TRAIN_CSV = os.path.join(PROJECT_ROOT, "ASER-Dataset", "splits", "asr_train.csv")
-DEV_CSV = os.path.join(PROJECT_ROOT, "ASER-Dataset", "splits", "asr_dev.csv")
+# Optional env overrides (unset = original behaviour): ASER_TRAIN_CSV / ASER_DEV_CSV (file names in ASER-Dataset/splits), OUT_CKPT_DIR, LAST_ONLY=1 (keep only last.pt instead of every epoch_N.pt)
+# Also: IN_ENCODER_CKPT (path relative to project root)
+TRAIN_CSV = os.path.join(PROJECT_ROOT, "ASER-Dataset", "splits", os.environ.get("ASER_TRAIN_CSV", "asr_train.csv"))
+DEV_CSV = os.path.join(PROJECT_ROOT, "ASER-Dataset", "splits", os.environ.get("ASER_DEV_CSV", "asr_dev.csv"))
 VOCAB_PATH = os.path.join(PROJECT_ROOT, "ASER-Dataset", "vocab.json")
-ENCODER_CHECKPOINT = os.path.join(PROJECT_ROOT, "checkpoints", "acoustic", "hpc_best_dev_model.pt")
-CHECKPOINT_DIR = os.path.join(PROJECT_ROOT, "checkpoints", "semantic")
+ENCODER_CHECKPOINT = os.path.join(PROJECT_ROOT, os.environ.get("IN_ENCODER_CKPT", "checkpoints/acoustic/hpc_best_dev_model.pt"))
+CHECKPOINT_DIR = os.path.join(PROJECT_ROOT, os.environ.get("OUT_CKPT_DIR", "checkpoints/semantic"))
 
 STUDENT_MODEL = "openai/whisper-small"  # Base model to load encoder architecture
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -839,7 +841,7 @@ def main():
             "args": vars(args),
         }
 
-        torch.save(checkpoint, os.path.join(CHECKPOINT_DIR, f"ctc_epoch_{epoch}.pt"))
+        torch.save(checkpoint, os.path.join(CHECKPOINT_DIR, ("last.pt" if os.environ.get("LAST_ONLY") == "1" else f"ctc_epoch_{epoch}.pt")))
 
         # Track best dev WER (primary metric) and best dev loss
         improved = False

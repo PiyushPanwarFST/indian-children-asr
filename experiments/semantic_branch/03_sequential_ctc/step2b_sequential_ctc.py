@@ -98,11 +98,13 @@ from scripts.utils.wer import normalize_text, compute_corpus_wer
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-TRAIN_CSV = os.path.join(PROJECT_ROOT, "ASER-Dataset", "splits", "asr_train.csv")
-DEV_CSV = os.path.join(PROJECT_ROOT, "ASER-Dataset", "splits", "asr_dev.csv")
+# Optional env overrides (unset = original behaviour): ASER_TRAIN_CSV / ASER_DEV_CSV (file names in ASER-Dataset/splits), OUT_CKPT_DIR, LAST_ONLY=1 (keep only last.pt instead of every epoch_N.pt)
+# Also: IN_ENCODER_CKPT (path relative to project root)
+TRAIN_CSV = os.path.join(PROJECT_ROOT, "ASER-Dataset", "splits", os.environ.get("ASER_TRAIN_CSV", "asr_train.csv"))
+DEV_CSV = os.path.join(PROJECT_ROOT, "ASER-Dataset", "splits", os.environ.get("ASER_DEV_CSV", "asr_dev.csv"))
 VOCAB_PATH = os.path.join(PROJECT_ROOT, "ASER-Dataset", "vocab.json")
-ENCODER_CHECKPOINT = os.path.join(PROJECT_ROOT, "checkpoints", "semantic_mse", "best_dev.pt")
-CHECKPOINT_DIR = os.path.join(PROJECT_ROOT, "checkpoints", "semantic_ctc")
+ENCODER_CHECKPOINT = os.path.join(PROJECT_ROOT, os.environ.get("IN_ENCODER_CKPT", "checkpoints/semantic_mse/best_dev.pt"))
+CHECKPOINT_DIR = os.path.join(PROJECT_ROOT, os.environ.get("OUT_CKPT_DIR", "checkpoints/semantic_ctc"))
 
 STUDENT_MODEL = "openai/whisper-small"
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -668,7 +670,7 @@ def main():
             best_dev_loss = dev_loss
             torch.save(ckpt_data, os.path.join(CHECKPOINT_DIR, "best_loss.pt"))
 
-        torch.save(ckpt_data, os.path.join(CHECKPOINT_DIR, f"epoch_{epoch}.pt"))
+        torch.save(ckpt_data, os.path.join(CHECKPOINT_DIR, ("last.pt" if os.environ.get("LAST_ONLY") == "1" else f"epoch_{epoch}.pt")))
         print(f"  Saved: {CHECKPOINT_DIR}/epoch_{epoch}.pt")
 
         if patience_counter >= args.patience:

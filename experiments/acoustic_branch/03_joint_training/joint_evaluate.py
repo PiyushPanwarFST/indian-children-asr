@@ -69,6 +69,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(o
 sys.path.insert(0, PROJECT_ROOT)
 
 from scripts.utils.wer import normalize_text, compute_corpus_wer
+from scripts.utils.ctc_decode import ctc_greedy_decode as _ctc_greedy_decode, build_ctc_decoder, ctc_beam_decode
 
 
 # ─────────────────────────────────────────────
@@ -253,7 +254,8 @@ def transcribe_teacher(model, processor, audio_np):
     return processor.batch_decode(generated_ids, skip_special_tokens=True)[0].strip()
 
 
-def transcribe_joint(encoder, ctc_head, processor, audio_np, idx_to_char):
+def transcribe_joint(encoder, ctc_head, processor, audio_np, idx_to_char,
+                     beam_decoder=None, beam_width=100):
     """
     Transcribe using our joint-trained Student (encoder + CTC head).
 
@@ -261,7 +263,7 @@ def transcribe_joint(encoder, ctc_head, processor, audio_np, idx_to_char):
         1. Audio -> mel spectrogram
         2. Mel -> jointly-trained encoder -> features (1500, 768)
         3. Features -> CTC head -> logits (1500, 85)
-        4. Greedy decode -> text
+        4. Greedy or beam decode -> text
     """
     input_features, real_frames = prepare_mel(audio_np, processor)
     input_features = input_features.to(DEVICE)
@@ -273,7 +275,10 @@ def transcribe_joint(encoder, ctc_head, processor, audio_np, idx_to_char):
         encoder_output = encoder(input_features).last_hidden_state  # (1, 1500, 768)
         logits = ctc_head(encoder_output)  # (1, 1500, 85)
 
-    return ctc_greedy_decode(logits[0, :real_frames, :], idx_to_char)
+    logits_slice = logits[0, :real_frames, :]
+    if beam_decoder is not None:
+        return ctc_beam_decode(logits_slice, beam_decoder, beam_width)
+    return ctc_greedy_decode(logits_slice, idx_to_char)
 
 
 # ─────────────────────────────────────────────
@@ -309,6 +314,18 @@ def main():
     parser.add_argument("--eval_set", type=str, default="test", choices=["dev", "test"])
     parser.add_argument("--checkpoint", type=str, default=None,
                         help="Path to joint checkpoint (default: checkpoints/joint/joint_best_wer.pt)")
+    parser.add_argument("--decode_mode", type=str, default="greedy", choices=["greedy", "beam"],
+                        help="CTC decode mode: greedy or beam (with optional LM)")
+    parser.add_argument("--lm_path", type=str, default="models/lm/5gram.arpa",
+                        help="KenLM ARPA model path (used with --decode_mode beam)")
+    parser.add_argument("--no_lm", action="store_true",
+                        help="Beam search without LM")
+    parser.add_argument("--alpha", type=float, default=0.5,
+                        help="LM weight for beam decode (0.1-1.5)")
+    parser.add_argument("--beta", type=float, default=1.0,
+                        help="Word insertion bonus for beam decode")
+    parser.add_argument("--beam_width", type=int, default=100,
+                        help="Beam width for beam decode")
     args = parser.parse_args()
 
     ckpt_path = args.checkpoint or JOINT_CHECKPOINT
@@ -374,8 +391,22 @@ def main():
     # ── Student processor (for mel spectrogram) ──
     student_processor = WhisperProcessor.from_pretrained(STUDENT_MODEL)
 
+    # ── Build beam decoder if needed ──
+    beam_decoder = None
+    if args.decode_mode == "beam":
+        lm_path = None if args.no_lm else os.path.join(PROJECT_ROOT, args.lm_path)
+        print(f"\n  Building beam decoder (LM: {'OFF' if args.no_lm else args.lm_path})...")
+        beam_decoder = build_ctc_decoder(
+            vocab_path=VOCAB_PATH,
+            lm_path=lm_path,
+            alpha=args.alpha,
+            beta=args.beta,
+        )
+        print(f"    alpha={args.alpha}, beta={args.beta}, beam_width={args.beam_width}")
+
     print(f"\n{'='*80}")
-    print(f"  RUNNING EVALUATION ({len(clips)} clips)...")
+    decode_label = f"beam+LM (α={args.alpha}, β={args.beta})" if args.decode_mode == "beam" and not args.no_lm else args.decode_mode
+    print(f"  RUNNING EVALUATION ({len(clips)} clips, decode={decode_label})...")
     print(f"{'='*80}\n")
 
     # ── Evaluate ──
@@ -399,7 +430,8 @@ def main():
             teacher_out = transcribe_teacher(teacher_model, teacher_processor, audio_np)
 
             # Student (joint-trained encoder + CTC head)
-            student_out = transcribe_joint(encoder, ctc_head, student_processor, audio_np, idx_to_char)
+            student_out = transcribe_joint(encoder, ctc_head, student_processor, audio_np, idx_to_char,
+                                           beam_decoder=beam_decoder, beam_width=args.beam_width)
 
             result = {
                 "file": filename,

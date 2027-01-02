@@ -142,8 +142,8 @@ The second picture is the **final system**. We call it **V2** in the code and re
 | File | What it covers |
 |---|---|
 | [01_data_preprocessing_baselines.md](01_data_preprocessing_baselines.md) | Data, cleaning, filters and the baselines |
-| Acoustic branch | Coming next |
-| Semantic branch | Coming next |
+| [02_acoustic_branch.md](02_acoustic_branch.md) | The student that learns from Kid-Whisper, step by step |
+| [03_semantic_branch.md](03_semantic_branch.md) | The student that learns from IndicConformer, step by step |
 | Fusion and results | Coming next |
 
 | Code folder | What it covers |

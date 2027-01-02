@@ -38,7 +38,9 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description="Evaluate semantic branch WER")
 parser.add_argument("--checkpoint", type=str,
                     default="checkpoints/semantic_mse/best_dev.pt",
-                    help="Path to trained checkpoint")
+                    help="Path to trained checkpoint (encoder + Head 2)")
+parser.add_argument("--encoder_override", type=str, default=None,
+                    help="Load encoder from this checkpoint instead (Head 2 still from --checkpoint)")
 parser.add_argument("--split", type=str, default="test",
                     choices=["dev", "test"],
                     help="Which split to evaluate on")
@@ -112,12 +114,26 @@ ctc_head_mr = nn.Linear(768, 257).to(DEVICE)
 ckpt_path = PROJECT_ROOT / args.checkpoint
 print(f"  Loading checkpoint: {ckpt_path}")
 checkpoint = torch.load(ckpt_path, map_location=DEVICE, weights_only=False)
-encoder.load_state_dict(checkpoint["encoder_state_dict"])
+
+if args.encoder_override:
+    # Load encoder from a different checkpoint (e.g., CTC-only unfrozen)
+    enc_ckpt_path = PROJECT_ROOT / args.encoder_override
+    print(f"  [OVERRIDE] Loading encoder from: {enc_ckpt_path}")
+    enc_ckpt = torch.load(enc_ckpt_path, map_location=DEVICE, weights_only=False)
+    encoder.load_state_dict(enc_ckpt["encoder_state_dict"])
+    print(f"    Encoder epoch: {enc_ckpt.get('epoch', '?')}")
+    print(f"    Encoder dev WER (Head 1): {enc_ckpt.get('dev_wer', '?')}")
+    del enc_ckpt
+    # Head 2 still from main checkpoint
+    print(f"  [HEAD 2] Loading from: {ckpt_path}")
+else:
+    encoder.load_state_dict(checkpoint["encoder_state_dict"])
+    print(f"  Epoch: {checkpoint.get('epoch', '?')}")
+    print(f"  Train loss: {checkpoint.get('train_loss', '?')}")
+    print(f"  Dev loss: {checkpoint.get('dev_loss', '?')}")
+
 ctc_head_hi.load_state_dict(checkpoint["ctc_head_hi_state_dict"])
 ctc_head_mr.load_state_dict(checkpoint["ctc_head_mr_state_dict"])
-print(f"  Epoch: {checkpoint.get('epoch', '?')}")
-print(f"  Train loss: {checkpoint.get('train_loss', '?')}")
-print(f"  Dev loss: {checkpoint.get('dev_loss', '?')}")
 
 encoder.eval()
 ctc_head_hi.eval()

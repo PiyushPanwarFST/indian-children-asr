@@ -1,0 +1,42 @@
+#!/bin/bash
+# ============================================================
+# CLEAN V2 RETRAINING - 02_acoustic_ctc: A2 acoustic CTC head (encoder frozen)
+# Train/dev: asr_train_filterC.csv / asr_dev_filterC.csv (is_correct == True and num_mistakes != 200)
+# Writes ONLY into checkpoints/v2_fullaudio/ (old checkpoints are never touched).
+# Submitted by hpc/v2_fullaudio/submit_all.sh (dependency chain).
+# ============================================================
+#PBS -N f_a2_ctc
+#PBS -q gpu-ext
+#PBS -l select=1:ncpus=40
+#PBS -l walltime=12:00:00
+#PBS -j oe
+
+cd /iitjfs/home/2025rcs1026/Indain_children_spech
+module load codes/anaconda3-2023.09
+source activate children_asr
+export TRANSFORMERS_OFFLINE=1
+export HF_HUB_OFFLINE=1
+export PYTHONUNBUFFERED=1
+export ASER_TRAIN_CSV=asr_train_filterC.csv
+export ASER_DEV_CSV=asr_dev_filterC.csv
+export LAST_ONLY=1
+export IN_ENCODER_CKPT=checkpoints/acoustic/hpc_best_dev_model.pt
+export OUT_CKPT_DIR=checkpoints/v2_fullaudio/acoustic_ctc
+
+LOGFILE="/iitjfs/home/2025rcs1026/Indain_children_spech/hpc/v2_fullaudio/02_acoustic_ctc.log"
+echo "=== 02_acoustic_ctc: A2 acoustic CTC head (encoder frozen)" | tee $LOGFILE
+echo "    Started: $(date)   Node: $(hostname)" | tee -a $LOGFILE
+echo "    GPU: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null)" | tee -a $LOGFILE
+env | grep -E "^(ASER_|OUT_CKPT|IN_|LAST_ONLY)" | sed 's/^/    /' | tee -a $LOGFILE
+
+python -u experiments/acoustic_branch/02_sequential_ctc/ctc_training.py \
+    --epochs 30 --lr 1e-3 --patience 5 --warmup_steps 500 \
+    2>&1 | tee -a $LOGFILE
+rc=${PIPESTATUS[0]}
+
+echo "    python exit code: $rc   Finished: $(date)" | tee -a $LOGFILE
+if [ $rc -ne 0 ] || [ ! -f checkpoints/v2_fullaudio/acoustic_ctc/ctc_best_wer.pt ]; then
+  echo "    FAILED (missing checkpoints/v2_fullaudio/acoustic_ctc/ctc_best_wer.pt) - later jobs in the chain will not start" | tee -a $LOGFILE
+  exit 1
+fi
+echo "    OK: checkpoints/v2_fullaudio/acoustic_ctc/ctc_best_wer.pt" | tee -a $LOGFILE

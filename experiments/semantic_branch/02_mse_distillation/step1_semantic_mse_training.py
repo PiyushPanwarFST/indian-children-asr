@@ -79,10 +79,11 @@ args = parser.parse_args()
 # ── Paths ─────────────────────────────────────────────────────────────────────
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent  # experiments/semantic_branch/02_mse_distillation/.. → project root
 ASER_ROOT    = PROJECT_ROOT / "ASER-Dataset"
-TRAIN_CSV    = ASER_ROOT / "splits" / "asr_train.csv"
-DEV_CSV      = ASER_ROOT / "splits" / "asr_dev.csv"
+# Optional env overrides (unset = original behaviour): ASER_TRAIN_CSV / ASER_DEV_CSV (file names in ASER-Dataset/splits), OUT_CKPT_DIR, LAST_ONLY=1 (keep only last.pt instead of every epoch_N.pt)
+TRAIN_CSV    = ASER_ROOT / "splits" / os.environ.get("ASER_TRAIN_CSV", "asr_train.csv")
+DEV_CSV      = ASER_ROOT / "splits" / os.environ.get("ASER_DEV_CSV", "asr_dev.csv")
 TEACHER_LOGITS_DIR = PROJECT_ROOT / "teacher_logits"
-CKPT_DIR     = PROJECT_ROOT / "checkpoints" / "semantic_mse"
+CKPT_DIR     = PROJECT_ROOT / os.environ.get("OUT_CKPT_DIR", "checkpoints/semantic_mse")
 CKPT_DIR.mkdir(parents=True, exist_ok=True)
 
 SAMPLE_RATE = 16000
@@ -605,7 +606,7 @@ for epoch in range(num_epochs):
             if dev_avg_losses and dev_avg_losses[-1] <= best_dev_loss:
                 torch.save(ckpt_data, CKPT_DIR / "best_dev.pt")
                 print(f"  Saved best (dev):   {CKPT_DIR / 'best_dev.pt'}")
-            torch.save(ckpt_data, CKPT_DIR / f"epoch_{epoch+1}.pt")
+            torch.save(ckpt_data, CKPT_DIR / ("last.pt" if os.environ.get("LAST_ONLY") == "1" else f"epoch_{epoch+1}.pt"))
             print(f"  Saved: {CKPT_DIR / f'epoch_{epoch+1}.pt'}")
 
     print()

@@ -112,8 +112,9 @@ args = parser.parse_args()
 # ── Paths ─────────────────────────────────────────────────────────────────────
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ASER_ROOT    = PROJECT_ROOT / "ASER-Dataset"
-TRAIN_CSV    = ASER_ROOT / "splits" / "asr_train.csv"
-DEV_CSV      = ASER_ROOT / "splits" / "asr_dev.csv"
+# Optional env overrides (unset = original behaviour): ASER_TRAIN_CSV / ASER_DEV_CSV (file names in ASER-Dataset/splits), OUT_CKPT_DIR, LAST_ONLY=1 (keep only last.pt instead of every epoch_N.pt)
+TRAIN_CSV    = ASER_ROOT / "splits" / os.environ.get("ASER_TRAIN_CSV", "asr_train.csv")
+DEV_CSV      = ASER_ROOT / "splits" / os.environ.get("ASER_DEV_CSV", "asr_dev.csv")
 VOCAB_PATH   = ASER_ROOT / "vocab.json"
 TEACHER_LOGITS_DIR = PROJECT_ROOT / "teacher_logits"
 if args.ctc_only and args.freeze_layers == 0:
@@ -124,7 +125,7 @@ elif args.freeze_layers == 0:
     _ckpt_subdir = "semantic_joint_unfrozen"
 else:
     _ckpt_subdir = "semantic_joint"
-CKPT_DIR     = PROJECT_ROOT / "checkpoints" / _ckpt_subdir
+CKPT_DIR     = PROJECT_ROOT / os.environ.get("OUT_CKPT_DIR", "checkpoints/" + _ckpt_subdir)
 CKPT_DIR.mkdir(parents=True, exist_ok=True)
 
 SAMPLE_RATE = 16000
@@ -1003,12 +1004,12 @@ for epoch in range(start_epoch + 1, start_epoch + num_epochs + 1):
             if args.patience > 0 and patience_counter >= args.patience:
                 print(f"\n  EARLY STOPPING at epoch {epoch}")
                 # Save final epoch before stopping
-                torch.save(ckpt_data, CKPT_DIR / f"epoch_{epoch}.pt")
+                torch.save(ckpt_data, CKPT_DIR / ("last.pt" if os.environ.get("LAST_ONLY") == "1" else f"epoch_{epoch}.pt"))
                 break
 
         # Save every epoch
-        torch.save(ckpt_data, CKPT_DIR / f"epoch_{epoch}.pt")
-        print(f"  Saved: {CKPT_DIR / f'epoch_{epoch}.pt'}")
+        torch.save(ckpt_data, CKPT_DIR / ("last.pt" if os.environ.get("LAST_ONLY") == "1" else f"epoch_{epoch}.pt"))
+        print(f"  Saved epoch {epoch} checkpoint in {CKPT_DIR}")
 
     print()
 
