@@ -135,6 +135,8 @@ We did try it. All runs here used all clips, not filter C.
 | 21 Sep 2026 | MSE + CTC, all layers open | Dev WER 14.63% |
 | 21 Sep 2026 | **CTC only, all layers open** | **Dev WER 12.77%** |
 
+Both 21 Sep runs used SpecAugment and stopped early at about epoch 20. CTC only was lower at every epoch, so the comparison is fair, but each run was done only once.
+
 The likely reason is that the two losses pull in different directions. MSE says "give the same scores as the teacher", and CTC says "write our letters". After stage 1, the first instruction is no longer needed.
 
 ---
